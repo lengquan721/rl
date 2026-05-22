@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>UK Phone Reminder</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg: #0f172a;
+  --card: #1e293b;
+  --card-border: #334155;
+  --text: #f1f5f9;
+  --text-dim: #94a3b8;
+  --accent: #38bdf8;
+  --accent-dim: #0c4a6e;
+  --danger: #f87171;
+  --danger-dim: #7f1d1d;
+  --success: #4ade80;
+  --success-dim: #14532d;
+  --warning: #fbbf24;
+  --warning-dim: #713f12;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding-bottom: 100px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Header */
+.header {
+  padding: 20px 16px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.header h1 {
+  font-size: 20px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.header h1 .flag { font-size: 24px; }
+.header-sub {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.btn:active { transform: scale(0.96); }
+.btn-primary {
+  background: var(--accent);
+  color: #0f172a;
+}
+.btn-primary:hover { background: #7dd3fc; }
+.btn-success {
+  background: var(--success);
+  color: #052e16;
+}
+.btn-success:hover { background: #86efac; }
+.btn-danger {
+  background: transparent;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  padding: 8px 14px;
+  font-size: 13px;
+}
+.btn-danger:hover { background: var(--danger-dim); }
+.btn-outline {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent-dim);
+  padding: 8px 14px;
+  font-size: 13px;
+}
+.btn-outline:hover { background: var(--accent-dim); }
+.btn-sm { padding: 7px 12px; font-size: 13px; border-radius: 8px; }
+
+/* Cards */
+.card-list {
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+}
+.card.expired { border-color: var(--danger); }
+.card.warning { border-color: var(--warning); }
+.card.ok { border-color: var(--card-border); }
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+.card-name {
+  font-size: 16px;
+  font-weight: 600;
+}
+.card-phone {
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-top: 2px;
+  font-family: 'SF Mono', 'Consolas', monospace;
+}
+
+.countdown {
+  text-align: center;
+  padding: 12px 0;
+}
+.countdown-number {
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -2px;
+}
+.countdown-label {
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-top: 4px;
+}
+.expired .countdown-number { color: var(--danger); }
+.warning .countdown-number { color: var(--warning); }
+.ok .countdown-number { color: var(--success); }
+
+/* Progress bar */
+.progress-bar {
+  height: 4px;
+  background: var(--card-border);
+  border-radius: 2px;
+  margin: 12px 0;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.5s ease;
+}
+.expired .progress-fill { background: var(--danger); }
+.warning .progress-fill { background: var(--warning); }
+.ok .progress-fill { background: var(--success); }
+
+.card-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-bottom: 16px;
+}
+
+.card-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Empty state */
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--text-dim);
+}
+.empty-state .icon { font-size: 48px; margin-bottom: 16px; }
+.empty-state p { font-size: 14px; line-height: 1.6; }
+
+/* Bottom bar */
+.bottom-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 12px 16px;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--bg) 60%, transparent);
+  display: flex;
+  justify-content: center;
+}
+.bottom-bar .btn { width: 100%; max-width: 400px; padding: 14px; font-size: 16px; border-radius: 14px; }
+
+/* Modal */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 100;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.modal-overlay.active { display: flex; }
+.modal {
+  background: var(--card);
+  border-radius: 20px 20px 0 0;
+  padding: 24px 20px;
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+  width: 100%;
+  max-width: 500px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+.modal-handle {
+  width: 36px;
+  height: 4px;
+  background: var(--card-border);
+  border-radius: 2px;
+  margin: 0 auto 20px;
+}
+.modal h2 {
+  font-size: 18px;
+  margin-bottom: 20px;
+}
+
+.form-group {
+  margin-bottom: 16px;
+}
+.form-group label {
+  display: block;
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+}
+.form-group input {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 15px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.form-group input:focus { border-color: var(--accent); }
+.form-group input::placeholder { color: #475569; }
+
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 24px;
+}
+.modal-actions .btn { flex: 1; padding: 12px; }
+.btn-cancel {
+  background: var(--card-border);
+  color: var(--text);
+}
+
+/* Alert banner */
+.alert-banner {
+  background: var(--danger-dim);
+  border: 1px solid var(--danger);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin: 0 16px 12px;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.alert-banner.active { display: flex; }
+.alert-banner .alert-icon { font-size: 20px; }
+
+/* Toast */
+.toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-100px);
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  padding: 12px 20px;
+  font-size: 14px;
+  z-index: 200;
+  transition: transform 0.3s ease;
+  white-space: nowrap;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1><span class="flag">🇬🇧</span> UK Phone Reminder</h1>
+    <div class="header-sub">180 天消费提醒</div>
+  </div>
+</div>
+
+<div class="alert-banner" id="alertBanner">
+  <span class="alert-icon">⚠️</span>
+  <span id="alertText"></span>
+</div>
+
+<div class="card-list" id="cardList"></div>
+
+<div class="empty-state" id="emptyState" style="display:none;">
+  <div class="icon">📱</div>
+  <p>还没有添加手机号<br>点击下方按钮开始</p>
+</div>
+
+<div class="bottom-bar">
+  <button class="btn btn-primary" onclick="openAddModal()">＋ 添加手机号</button>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h2 id="modalTitle">添加手机号</h2>
+    <input type="hidden" id="editId">
+    <div class="form-group">
+      <label>名称（如：giffgaff 主号）</label>
+      <input type="text" id="inputName" placeholder="给这个号码起个名字">
+    </div>
+    <div class="form-group">
+      <label>英国手机号</label>
+      <input type="tel" id="inputPhone" placeholder="+44 7XXX XXX XXX">
+    </div>
+    <div class="form-group">
+      <label>上次消费日期</label>
+      <input type="date" id="inputDate">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn btn-primary" onclick="savePhone()">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DAYS_LIMIT = 180;
+const STORAGE_KEY = 'uk-phone-reminders';
+
+// Data
+function getData() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch { return []; }
+}
+function setData(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+// Calculate
+function getDaysRemaining(lastConsumeDate) {
+  const last = new Date(lastConsumeDate);
+  const now = new Date();
+  now.setHours(0,0,0,0);
+  last.setHours(0,0,0,0);
+  const diff = Math.floor((last.getTime() + DAYS_LIMIT * 86400000 - now.getTime()) / 86400000);
+  return diff;
+}
+
+function getDueDate(lastConsumeDate) {
+  const d = new Date(lastConsumeDate);
+  d.setDate(d.getDate() + DAYS_LIMIT);
+  return d;
+}
+
+// Render
+function render() {
+  const data = getData();
+  const list = document.getElementById('cardList');
+  const empty = document.getElementById('emptyState');
+  const alert = document.getElementById('alertBanner');
+
+  if (data.length === 0) {
+    list.innerHTML = '';
+    empty.style.display = 'block';
+    alert.classList.remove('active');
+    return;
+  }
+
+  empty.style.display = 'none';
+  const expired = [];
+
+  list.innerHTML = data.map(item => {
+    const days = getDaysRemaining(item.lastConsumeDate);
+    const due = getDueDate(item.lastConsumeDate);
+    const dueStr = due.toLocaleDateString('zh-CN');
+    const lastStr = new Date(item.lastConsumeDate).toLocaleDateString('zh-CN');
+    const progress = Math.max(0, Math.min(100, ((DAYS_LIMIT - days) / DAYS_LIMIT) * 100));
+
+    let status = 'ok';
+    if (days <= 0) status = 'expired';
+    else if (days <= 30) status = 'warning';
+
+    if (days <= 7) expired.push(item.name || item.phone);
+
+    const daysText = days > 0 ? days : days === 0 ? '今天到期' : `已过期 ${Math.abs(days)} 天`;
+    const daysLabel = days > 0 ? '天后需要消费' : days === 0 ? '' : '';
+
+    return `
+      <div class="card ${status}" data-id="${item.id}">
+        <div class="card-header">
+          <div>
+            <div class="card-name">${escHtml(item.name || '未命名')}</div>
+            ${item.phone ? `<div class="card-phone">${escHtml(item.phone)}</div>` : ''}
+          </div>
+        </div>
+        <div class="countdown">
+          <div class="countdown-number">${typeof daysText === 'number' ? daysText : daysText}</div>
+          <div class="countdown-label">${daysLabel || (days <= 0 ? '请立即消费！' : '')}</div>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" style="width: ${progress}%"></div>
+        </div>
+        <div class="card-meta">
+          <span>上次消费: ${lastStr}</span>
+          <span>到期日: ${dueStr}</span>
+        </div>
+        <div class="card-actions">
+          <button class="btn btn-success btn-sm" onclick="markConsumed('${item.id}')">✓ 已消费</button>
+          <button class="btn btn-outline btn-sm" onclick="exportCalendar('${item.id}')">📅 导出日历</button>
+          <button class="btn btn-outline btn-sm" onclick="editPhone('${item.id}')">✏️ 编辑</button>
+          <button class="btn btn-danger btn-sm" onclick="deletePhone('${item.id}')">删除</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (expired.length > 0) {
+    document.getElementById('alertText').textContent =
+      `${expired.join('、')} 即将到期或已过期，请尽快消费！`;
+    alert.classList.add('active');
+  } else {
+    alert.classList.remove('active');
+  }
+}
+
+function escHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+// Modal
+function openAddModal() {
+  document.getElementById('modalTitle').textContent = '添加手机号';
+  document.getElementById('editId').value = '';
+  document.getElementById('inputName').value = '';
+  document.getElementById('inputPhone').value = '';
+  document.getElementById('inputDate').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('addModal').classList.add('active');
+  document.getElementById('inputName').focus();
+}
+
+function editPhone(id) {
+  const data = getData();
+  const item = data.find(i => i.id === id);
+  if (!item) return;
+  document.getElementById('modalTitle').textContent = '编辑手机号';
+  document.getElementById('editId').value = id;
+  document.getElementById('inputName').value = item.name || '';
+  document.getElementById('inputPhone').value = item.phone || '';
+  document.getElementById('inputDate').value = item.lastConsumeDate;
+  document.getElementById('addModal').classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('addModal').classList.remove('active');
+}
+
+function savePhone() {
+  const name = document.getElementById('inputName').value.trim();
+  const phone = document.getElementById('inputPhone').value.trim();
+  const date = document.getElementById('inputDate').value;
+  const editId = document.getElementById('editId').value;
+
+  if (!date) { showToast('请选择上次消费日期'); return; }
+
+  const data = getData();
+
+  if (editId) {
+    const idx = data.findIndex(i => i.id === editId);
+    if (idx >= 0) {
+      data[idx].name = name;
+      data[idx].phone = phone;
+      data[idx].lastConsumeDate = date;
+    }
+  } else {
+    data.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      name,
+      phone,
+      lastConsumeDate: date,
+      createdAt: new Date().toISOString()
+    });
+  }
+
+  setData(data);
+  closeModal();
+  render();
+  showToast(editId ? '已更新' : '已添加');
+}
+
+// Actions
+function markConsumed(id) {
+  const data = getData();
+  const item = data.find(i => i.id === id);
+  if (!item) return;
+  item.lastConsumeDate = new Date().toISOString().slice(0, 10);
+  setData(data);
+  render();
+  showToast('已标记消费，倒计时已重置');
+  requestNotification();
+}
+
+function deletePhone(id) {
+  const item = getData().find(i => i.id === id);
+  const name = item ? (item.name || item.phone || '此号码') : '此号码';
+  if (!confirm(`确定删除「${name}」吗？`)) return;
+  const data = getData().filter(i => i.id !== id);
+  setData(data);
+  render();
+  showToast('已删除');
+}
+
+function exportCalendar(id) {
+  const data = getData();
+  const item = data.find(i => i.id === id);
+  if (!item) return;
+
+  const due = getDueDate(item.lastConsumeDate);
+  const warnDate = new Date(due);
+  warnDate.setDate(warnDate.getDate() - 7);
+
+  const name = item.name || item.phone || 'UK Phone';
+  const now = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+
+  function fmtDate(d) {
+    return d.toISOString().slice(0, 10).replace(/-/g, '');
+  }
+
+  function fmtDateTime(d) {
+    return d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'T090000';
+  }
+
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//UK Phone Reminder//CN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    // Warning event (7 days before)
+    'BEGIN:VEVENT',
+    `UID:${item.id}-warn@uk-phone-reminder`,
+    `DTSTAMP:${now}`,
+    `DTSTART;VALUE=DATE:${fmtDate(warnDate)}`,
+    `SUMMARY:⚠️ ${name} - 7天后需消费`,
+    `DESCRIPTION:你的英国手机号 ${item.phone || ''} 将在 7 天后到期\\n请尽快进行一次消费以保持号码活跃`,
+    'BEGIN:VALARM',
+    'TRIGGER:-PT0M',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${name} - 7天后需消费`,
+    'END:VALARM',
+    'END:VEVENT',
+    // Due date event
+    'BEGIN:VEVENT',
+    `UID:${item.id}-due@uk-phone-reminder`,
+    `DTSTAMP:${now}`,
+    `DTSTART;VALUE=DATE:${fmtDate(due)}`,
+    `SUMMARY:🔴 ${name} - 今天必须消费！`,
+    `DESCRIPTION:你的英国手机号 ${item.phone || ''} 今天到期\\n必须立即进行消费以保持号码活跃`,
+    'BEGIN:VALARM',
+    'TRIGGER:-PT9H',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${name} - 今天必须消费！`,
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ].join('\r\n');
+
+  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `uk-phone-${(item.name || item.phone || 'reminder').replace(/\s+/g, '-')}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('日历文件已下载，请导入手机日历');
+}
+
+// Notification
+function requestNotification() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+}
+
+// Toast
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// Close modal on overlay click
+document.getElementById('addModal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// Service Worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// Init
+render();
+requestNotification();
+</script>
+</body>
+</html>
